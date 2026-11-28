@@ -368,8 +368,6 @@ class DynamicSchedulePanel extends HTMLElement {
       if (modal) {
           // Reset form fields
           this.shadowRoot.getElementById('schedule-name').value = '';
-    //      this.shadowRoot.getElementById('schedule-icon').value = 'mdi:table-clock';
-          
           modal.classList.add('open');
       }
   }
@@ -1317,6 +1315,7 @@ div {
             border-right: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
             background-color: var(--secondary-background-color);
             letter-spacing: 0.5px;
+   overflow-x: auto;
         }
 
         .sub-header.today {
