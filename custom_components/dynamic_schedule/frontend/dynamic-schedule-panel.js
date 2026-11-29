@@ -927,7 +927,7 @@ class DynamicSchedulePanel extends HTMLElement {
 
         let subschedTransitionsHtml = subsched_names.map( (sub, inx) => {
             let linked = false;
-            let cont = `<div class="sub-header subschedule-${inx}" style="contain: content; overflow: visible; position: relatve;">`;
+            let cont = `<div class="sub-header subschedule-${inx}" style="contain: content; overflow: visible; position: relative;">`;
             let subsched = scheduleConfig.sub_schedules[ sub ];
 
             if (subsched.link) {
