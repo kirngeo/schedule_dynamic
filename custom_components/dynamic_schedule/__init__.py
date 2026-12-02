@@ -615,7 +615,7 @@ class Schedule(CollectionEntity):
 
         if len( sub_schedules ) == 1:
             # If there is exactly one subschedule specified, then use it.
-            subsched = list(sub_schedules.values())[0]
+            subsched_id, subsched = list(sub_schedules.items())[0]
         else:
             sname = self._config[CONF_SELECT_SCRIPT]
             response_variable = "result"
