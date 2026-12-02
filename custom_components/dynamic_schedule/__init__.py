@@ -86,6 +86,7 @@ from .const import (
     ATTR_NEXT_EVENT,
     ATTR_NEXT_STATE,
     ATTR_NORMAL,
+    ATTR_SUBSCHEDULE,
     ATTR_TRANSITIONS,
     ATTR_VARIATION,
     CONF_AT,
@@ -429,7 +430,7 @@ class Transition:
     _dt: datetime
     _offset: timedelta
 
-    def __init__( self, tdate:date, ttime:time, state: StateType = None, offset: timedelta = None ) -> None:
+    def __init__( self, tdate:date, ttime:time, state: StateType = None, offset: timedelta = None, subsched: str = None ) -> None:
         """Initialise a Transition."""
         tz = dt_util.now().tzinfo
         if isinstance( ttime, dict ):
@@ -447,6 +448,7 @@ class Transition:
 
         self._offset = False
         self._date: date = tdate
+        self._subsched = subsched
 
         if offset is not None:
             self._dt += offset
@@ -457,6 +459,11 @@ class Transition:
          #   self._date = self._dt.date()
 
         self._state: StateType = state
+
+    @property
+    def subsched(self) -> str:
+        """Returns the source subschedule"""
+        return self._subsched
 
     @property
     def offset(self) -> timedelta:
@@ -590,7 +597,7 @@ class Schedule(CollectionEntity):
             self._unsub_update = None
 
     def _dummy( self, when: date, hh: int=0 ) -> list[Transition]:
-        """ Retuens a dummy daily transition list, containing just one transition. """
+        """ Returns a dummy daily transition list, containing just one transition. """
         if not hh : LOGGER.warning( "%s subschedule for %s is missing", self.name, when.isoformat() )
         return [ Transition( tdate = when,
                              ttime = time( hour=hh, tzinfo = dt_util.get_default_time_zone() ),
@@ -601,6 +608,7 @@ class Schedule(CollectionEntity):
         """ Returns a list of Transitions for the specified date. """
 
         sub_schedules = self._config[ CONF_SUB_SCHEDULES ]
+        subsched_id = None
 
         if LOGGER.isEnabledFor(DBG):
             LOGGER.debug( '%s get_for when=%s offset=%s len=%s subschs=%s', self.name, when, offset, len(sub_schedules), sub_schedules)
@@ -660,8 +668,9 @@ class Schedule(CollectionEntity):
         if link := subsched.get( CONF_LINK ):
             try:
                 linkparts = link.split('.')
-                entid = DOMAIN + "." + linkparts[-2]
                 assert( len(linkparts) > 1 )
+                entid = DOMAIN + "." + linkparts[-2]
+                subsched_id = linkparts[-1]
                 actions = [
                   {
                     "action" : DOMAIN + "." + SERVICE_GET,
@@ -683,14 +692,15 @@ class Schedule(CollectionEntity):
                     DOMAIN,
                 ).async_run( context=Context() )
 
-                if subsched := result.service_response.get(entid,{}).get(CONF_SUB_SCHEDULES,{}).get(linkparts[-1]):
+                if subsched := result.service_response.get(entid,{}).get(CONF_SUB_SCHEDULES,{}).get(subsched_id):
                     if LOGGER.isEnabledFor(DBG):
                         LOGGER.debug( "%s successfully using linked %s for %s", self.name, linkparts, when)
+                    subsched_id = entid + '.' + subsched_id
                 else:
                     LOGGER.error( "%s linked subschedule %s not found for %s", self.name, linkparts, when )
                     return self._dummy( when=when )
 
-            except (HomeAssistantError, TemplateError, ServiceNotFound) as e:
+            except (HomeAssistantError, TemplateError, ServiceNotFound, AssertionError) as e:
                 LOGGER.error( "%s %s", self.name, e )
                 return self._dummy( when=when )
 
@@ -700,6 +710,7 @@ class Schedule(CollectionEntity):
                             ttime=trans[ CONF_AT ],
                             state=trans.get(CONF_STATE),
                             offset=offset,
+                            subsched = subsched_id,
                            )
                 for trans in subsched.get( CONF_TRANSITIONS, [] )
             ],
@@ -1060,6 +1071,8 @@ class Schedule(CollectionEntity):
                 LOGGER.debug( "%s _attr_state has been set to %s (%s)",
                            self.name, self._attr_state, type(self._attr_state)
                            )
+
+        self._attr_extra_state_attributes[ ATTR_SUBSCHEDULE ] = want.subsched
 
         if self._generate_temperature_attr:
             self._attr_extra_state_attributes[ ATTR_TEMPERATURE ] = self._attr_state
